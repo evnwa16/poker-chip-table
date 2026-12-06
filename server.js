@@ -7,12 +7,14 @@ const fs = require('fs');
 const path = require('path');
 const os = require('os');
 const crypto = require('crypto');
+const { spawn } = require('child_process');
 const E = require('./engine.js');
 const A = require('./actions.js');
 
 const PORT = +process.env.PORT || 3000;
 const HOST = process.env.HOST || '::'; // IPv6 + IPv4 (some phone hotspots are IPv6-only)
-const DATA = process.env.DATA_DIR || path.join(__dirname, 'data');
+// Saved next to the app, or in ~/.poker-chip-table when it runs from an npm/npx install.
+const DATA = process.env.DATA_DIR || (__dirname.split(path.sep).includes('node_modules') ? path.join(os.homedir(), '.poker-chip-table') : path.join(__dirname, 'data'));
 const STATE_F = path.join(DATA, 'table.json');
 const KEY_F = path.join(DATA, 'host-key');
 fs.mkdirSync(DATA, { recursive: true });
@@ -125,21 +127,32 @@ const server = http.createServer((req, res) => {
 });
 
 const TV_URL = `http://localhost:${PORT}/tv?key=${HOST_KEY}`;
+// Open the table screen in the default browser, so starting the table is one double-click. OPEN=0 turns this off.
+function openTv() {
+  if (/^(0|false|no)$/i.test(process.env.OPEN || '') || process.env.CI) return;
+  const [cmd, args] = process.platform === 'darwin' ? ['open', [TV_URL]]
+    : process.platform === 'win32' ? ['cmd', ['/c', 'start', '""', TV_URL]] : ['xdg-open', [TV_URL]];
+  try { const c = spawn(cmd, args, { stdio: 'ignore', detached: true, windowsVerbatimArguments: process.platform === 'win32' }); c.on('error', () => {}); c.unref(); } catch (e) {}
+}
+let failed = false;
 server.on('error', e => {
+  if (failed) return;
   if (e.code === 'EAFNOSUPPORT' || (e.code === 'EADDRNOTAVAIL' && HOST === '::')) return server.listen(PORT, '0.0.0.0'); // no IPv6 here
+  failed = true;
   if (e.code === 'EADDRINUSE') {
-    console.log(`\nPort ${PORT} is busy: the table is probably already running.\n  Table screen: ${TV_URL}\n  (Or start a second table on another port: PORT=3001 npm start)\n`);
-    process.exit(1);
+    console.log(`\nPort ${PORT} is busy: the table is probably already running. Opening its screen.\n  Table screen: ${TV_URL}\n  (To run a second table instead: PORT=3001 npm start)\n`);
+    openTv(); return setTimeout(() => process.exit(1), 500);
   }
   console.error('Could not start the server:', e.message); process.exit(1);
 });
 server.listen(PORT, HOST);
 server.once('listening', () => {
   console.log('\nPoker Chip Table is running.\n');
-  console.log(`  Table screen (open on this laptop):  ${TV_URL}`);
-  console.log(`  Players join on their phones at:     ${PUBLIC_URL}`);
+  console.log(`  Table screen (opens in your browser): ${TV_URL}`);
+  console.log(`  Players join on their phones at:      ${PUBLIC_URL}`);
   console.log('\nThe first phone to join is the host (deals, picks winners). Keep the table-screen link to yourself.');
-  console.log((process.env.PUBLIC_URL ? '' : 'Phones must be on the same Wi-Fi (or use npm run online). ') + 'Press Ctrl+C to stop. ' + (RESUME ? 'Resumed the saved table.' : 'New table (RESUME=1 npm start reopens the last one).') + '\n');
+  console.log((process.env.PUBLIC_URL ? '' : 'Phones must be on the same Wi-Fi (or use npm run online). ') + 'Keep this window open while you play; close it or press Ctrl+C to stop. ' + (RESUME ? 'Resumed the saved table.' : 'New table (RESUME=1 npm start reopens the last one).') + '\n');
+  openTv();
 });
 function stop() { clearTimeout(saveT); try { fs.writeFileSync(STATE_F, JSON.stringify(G)); } catch (e) {} process.exit(0); }
 process.on('SIGINT', stop);

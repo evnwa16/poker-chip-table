@@ -692,7 +692,7 @@ function renderTv(){
     const sig = joinUrl() + '|' + G.hostPid + '|' + G.players.map(p => p.id + p.color + p.name).join();
     if (lob.dataset.sig !== sig) {
       lob.dataset.sig = sig;
-      lob.innerHTML = `<div class="lq" id="lq"></div><div style="min-width:0"><h1>Join on your phone</h1><p class="url">${esc(joinUrl())}</p><p class="lh">Scan the code or type the link. ${G.players.length ? `${esc(hostName())} is the host: they deal when everyone’s in.` : 'The first player to join is the host.'}</p><div class="who">${G.players.map(p => `<span><i style="background:${color(p)}">${esc(initials(p.name))}</i>${esc(p.name)}${p.id === G.hostPid ? '<b class="hostb">HOST</b>' : ''}</span>`).join('')}</div></div>`;
+      lob.innerHTML = `<div class="lq" id="lq"></div><div style="min-width:0"><h1>Join on your phone</h1><p class="url">${esc(joinUrl())}</p><p class="lh">Scan the code or type the link. ${G.players.length ? `${esc(hostName())} is the host: they deal when everyone’s in.` : 'The first player to join is the host.'} Press F for full screen.</p><div class="who">${G.players.map(p => `<span><i style="background:${color(p)}">${esc(initials(p.name))}</i>${esc(p.name)}${p.id === G.hostPid ? '<b class="hostb">HOST</b>' : ''}</span>`).join('')}</div></div>`;
       drawQr($('lq'), 300);
     }
   }
@@ -821,7 +821,11 @@ document.addEventListener('keydown', e => {
     return;
   }
   if (e.key === 'Enter' && e.target.id === 'jName') $('bJoin').click();
+  if (TV && (e.key === 'f' || e.key === 'F') && !e.metaKey && !e.ctrlKey && !e.altKey && !/INPUT|TEXTAREA/.test(e.target.tagName)) fullScreen();
 });
+// TV: F or a double-click on the table toggles full screen
+function fullScreen(){ try { if (document.fullscreenElement) document.exitFullscreen(); else document.documentElement.requestFullscreen(); } catch (e) {} }
+document.addEventListener('dblclick', e => { if (TV && !e.target.closest('button, input, .modal')) fullScreen(); });
 let rt; addEventListener('resize', () => { clearTimeout(rt); rt = setTimeout(renderTable, 100); });
 
 // ---------- start ----------
