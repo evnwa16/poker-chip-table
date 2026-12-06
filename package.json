@@ -1,10 +1,15 @@
 {
   "name": "poker-chip-table",
   "version": "1.0.0",
-  "description": "Texas Hold'em chip tracker for in-person games: shared table, phone players, side pots.",
+  "description": "Texas Hold'em chip tracker for in-person games: host laptop runs the table, players join from their phones.",
   "private": true,
   "scripts": {
-    "test": "node tests/engine.test.js"
+    "start": "node server.js",
+    "online": "node online.js",
+    "test": "node tests/engine.test.js && node tests/actions.test.js"
   },
-  "license": "MIT"
+  "license": "MIT",
+  "engines": {
+    "node": ">=18"
+  }
 }

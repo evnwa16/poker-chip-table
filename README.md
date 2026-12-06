@@ -11,7 +11,7 @@ A Texas Hold'em chip tracker for in-person games. Deal real cards; the app handl
 - **Table view:** a dark portrait table with nameplates, dealer/blind badges, action bubbles, a face-down board that flips as each street is dealt, street titles and a winner burst.
 - **Stats:** chips, net win/loss, hands won and played, chips won, and biggest pot for each player.
 - **Undo, reset menu and hand log.**
-- **Multiplayer (on claude.ai):** players scan a QR code, join from their phones and act on their own turn; every device updates live.
+- **Multiplayer:** the host laptop runs a small server; players scan a QR code, join from their phones' browsers (no accounts, no app) and act on their own turn. Every device updates live.
 
 ## Files
 
@@ -19,16 +19,54 @@ A Texas Hold'em chip tracker for in-person games. Deal real cards; the app handl
 | --- | --- |
 | `index.html` | The whole app: table, controls, menu and syncing |
 | `engine.js` | The poker rules as pure functions over a JSON game state |
-| `tests/engine.test.js` | Rule tests plus 3,000 random games that check no chips appear or disappear |
+| `actions.js` | Every table action and who may do it (the host phone, a player's own seat, the TV's recovery menu). Server-side |
+| `server.js` | The table server: serves the app, holds the shared table, applies actions and pushes live updates. Node built-ins only |
+| `tests/` | Rule tests (with 3,000 random games that check no chips appear or disappear) and permission tests |
 
 ## Running it
 
-- **On claude.ai:** the app is published as a Claude artifact. Shared multiplayer, the QR join and live updates only work there, because they use the artifact's shared database and user sign-in.
-- **Locally:** open `index.html` in a browser. It runs as a one-device game (pass the device around) and saves to that browser.
-- **Tests:** `npm test` (needs Node.js; no dependencies).
+Needs Node.js 18 or newer. No `npm install`: there are no dependencies.
 
-## Multiplayer setup (claude.ai)
+```bash
+npm start
+```
 
-1. Open the artifact and use **Share** to invite each player's email as an **Editor** (or share with your organization as **Contributor** on a Team plan). A public link only lets people watch.
-2. On the host laptop, open the QR code (top right). Players scan it, sign in to Claude, and tap **Join**.
-3. Only the page owner hosts: deals, awards pots and changes chips. Players control only their own seat, on their turn.
+The server prints two links:
+
+- **Table screen:** `http://localhost:3000/tv?key=…`. Open it on the laptop and put it where everyone can see it. It shows the table and takes no actions. Click the faint **gear** in its top-right corner for the recovery menu (choose a new host, kick, new game) if the host's phone is gone.
+- **Phones:** scan the QR code on the table screen. The **first phone to join is the host**: it plays its own seat and also deals, picks winners, kicks and changes blinds (the host can hand the role to someone else). Everyone else just plays their own seat.
+- **Players:** `http://<laptop's Wi-Fi address>:3000/`. This is what the QR code in the menu opens. Phones must be on the same Wi-Fi. Each player types a name and taps **Join**, and controls only their own seat, on their turn.
+
+Each `npm start` opens a new, empty table. The table is still saved in `data/table.json` as you play; to pick it back up after a crash, start with `RESUME=1 npm start`.
+
+Opening `index.html` straight from disk still works as a one-device game (pass the device around), saved in that browser.
+
+**Tests:** `npm test`.
+
+### Settings
+
+| Variable | Default | What it does |
+| --- | --- | --- |
+| `PORT` | `3000` | Port to listen on |
+| `HOST` | `0.0.0.0` | Address to bind (all interfaces, so phones can reach it) |
+| `PUBLIC_URL` | `http://<Wi-Fi IP>:PORT/` | The link in the QR code. Set it if the laptop has several networks, or when hosting online |
+| `HOST_KEY` | random, saved in `data/host-key` | Fix the table-screen key yourself |
+| `RESUME` | off | `1` reopens the saved table instead of starting a new one |
+| `DATA_DIR` | `./data` | Where the table is saved |
+
+### Phones can't connect?
+
+Some Wi-Fi networks (schools, offices, hotels, guest networks) stop devices from reaching each other, so phones time out. Use a free Cloudflare tunnel instead. It gives the game a public https link that works from any network, mobile data included:
+
+```bash
+brew install cloudflared
+npm run online
+```
+
+The QR code then uses the tunnel link. The link changes each time you start it. Anyone with it can join as a player; only the table-screen link opens the recovery menu.
+
+If the QR code shows the wrong address, set **QR opens the wrong page?** in the menu, or start with `PUBLIC_URL=http://192.168.1.20:3000 npm start`.
+
+### Hosting it online
+
+`server.js` runs on any Node host (Render, Fly.io, a VPS). Set `PUBLIC_URL` to the site's https address and `HOST_KEY` to a long random string, and give it a persistent disk for `DATA_DIR`. It holds one table per server. The game traffic is plain HTTP, so put it behind HTTPS when it's on the internet.

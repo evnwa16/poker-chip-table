@@ -9,11 +9,11 @@
   function fresh() {
     return { v: 0, players: [], street: 'lobby', dealer: -1, sbI: -1, bbI: -1, turn: -1,
       collected: 0, cur: 0, minRaise: 20, sb: 10, bb: 20, start: 1000, hand: 0,
-      log: [], lastWin: null, host: null };
+      log: [], lastWin: null, host: null, hostPid: null, kicked: [] };
   }
   function blankPlayer(o) {
     return Object.assign({ id: rid(), uid: null, name: '?', chips: 0, buyIn: 0, bet: 0, inv: 0,
-      folded: false, allin: false, acted: false, noRaise: false, inHand: false, out: false, last: '' }, o,
+      folded: false, allin: false, acted: false, noRaise: false, inHand: false, out: false, leaving: false, color: -1, last: '' }, o,
       { stats: Object.assign(blankStats(), (o && o.stats) || {}) });
   }
   // Fill in any missing fields so older or partial saves still work
@@ -22,6 +22,7 @@
     o.players = (o.players || []).map(blankPlayer);
     o.log = (Array.isArray(o.log) ? o.log : []).map(l => typeof l === 'string' ? { h: 0, t: l } : l);
     o.players.forEach(p => { if (!p.buyIn) p.buyIn = p.chips + p.inv; });
+    o.kicked = (Array.isArray(o.kicked) ? o.kicked : []).filter(u => typeof u === 'string').slice(-50);
     return o;
   }
 
@@ -48,14 +49,23 @@
   function endHand(g) {
     g.collected = 0; g.cur = 0; g.street = 'lobby'; g.turn = -1;
     g.players.forEach(p => Object.assign(p, { bet: 0, inv: 0, inHand: false, folded: false, allin: false, acted: false, noRaise: false, last: '' }));
+    for (let i = g.players.length - 1; i >= 0; i--) if (g.players[i].leaving) { const p = dropSeat(g, i); log(g, `${p.name} leaves with ${p.chips}.`); }
+  }
+  // Take a seat out of the list, keeping the button where it was. Only between hands.
+  function dropSeat(g, i) {
+    const p = g.players.splice(i, 1)[0];
+    if (i <= g.dealer) g.dealer--;
+    if (g.dealer >= g.players.length) g.dealer = -1;
+    return p;
   }
 
   // ---------- seats ----------
-  function addPlayer(g, { name, chips, uid }) {
+  function addPlayer(g, { name, chips, uid, color }) {
     name = cleanName(name);
     if (!name) return 'Enter a name.';
     const same = g.players.find(p => p.name.toLowerCase() === name.toLowerCase());
     if (uid) {
+      if ((g.kicked || []).includes(uid)) return 'The host removed you from this table.';
       if (g.players.some(p => p.uid === uid)) return 'You already have a seat.';
       if (same) {
         if (same.uid) return 'That name is taken. Try another.';
@@ -65,18 +75,38 @@
     if (g.players.length >= 10) return 'The table is full (10 seats).';
     chips = Math.floor(+chips);
     if (!(chips > 0)) chips = g.start;
-    g.players.push(blankPlayer({ uid: uid || null, name, chips, buyIn: chips }));
+    color = Math.floor(+color);
+    g.players.push(blankPlayer({ uid: uid || null, name, chips, buyIn: chips, color: color >= 0 && color < 10 ? color : -1 }));
     log(g, `${name} sits down with ${chips}.`);
     return null;
   }
   function removePlayer(g, id) {
     if (g.street !== 'lobby') return 'Wait until the hand is over.';
     const i = byId(g, id); if (i < 0) return 'Player not found.';
-    const p = g.players.splice(i, 1)[0];
-    if (i < g.dealer) g.dealer--;
-    if (g.dealer >= g.players.length) g.dealer = -1;
+    const p = dropSeat(g, i);
     log(g, `${p.name} leaves with ${p.chips}.`);
     return null;
+  }
+  // Host removes a player at any time. Mid-hand they fold now (their bets stay in the pot) and leave
+  // when the hand ends. ban: their phone can't join again until the host lets kicked players back.
+  function kick(g, id, ban, self) {
+    const who = n => self ? n : `The host removed ${n}`;
+    const i = byId(g, id); if (i < 0) return 'Player not found.';
+    const p = g.players[i];
+    if (p.leaving) return `${p.name} is already leaving after this hand.`;
+    if (ban && p.uid && !g.kicked.includes(p.uid)) { g.kicked.push(p.uid); if (g.kicked.length > 50) g.kicked.shift(); }
+    p.uid = null;
+    if (g.street === 'lobby') { dropSeat(g, i); log(g, `${who(p.name)}${self ? ' leaves' : ''} (left with ${p.chips}).`); return null; }
+    p.leaving = true;
+    if (!inHand(p)) { log(g, self ? `${p.name} leaves after this hand.` : `${who(p.name)}. They leave after this hand.`); return null; }
+    p.folded = true; p.last = 'Fold';
+    log(g, self ? `${p.name} folds and leaves after this hand.` : `${who(p.name)}: they fold and leave after this hand.`);
+    if (i === g.turn || g.players.filter(inHand).length === 1) advance(g);
+    return null;
+  }
+  function unkick(g) {
+    if (!g.kicked.length) return 'No one is blocked.';
+    g.kicked = []; log(g, 'Removed players can join again.'); return null;
   }
   function adjust(g, id, delta) {
     if (g.street !== 'lobby') return 'Wait until the hand is over.';
@@ -91,6 +121,20 @@
     if (g.street !== 'lobby') return 'Wait until the hand is over.';
     const p = g.players[byId(g, id)]; if (!p) return 'Player not found.';
     p.out = !p.out; log(g, `${p.name} ${p.out ? 'sits out' : 'is back in'}.`);
+    return null;
+  }
+  // A player sits themself out (or back in). Allowed mid-hand: it starts with the next hand.
+  function setOut(g, id, on) {
+    const p = g.players[byId(g, id)]; if (!p) return 'Player not found.';
+    if (p.out === on) return null;
+    p.out = on; log(g, on ? `${p.name} sits out${g.street !== 'lobby' && p.inHand ? ' after this hand' : ''}.` : `${p.name} is back in.`);
+    return null;
+  }
+  // Host: someone walked away. Fold them if it's their turn, and sit them out from the next hand.
+  function foldAway(g, id) {
+    const i = byId(g, id), p = g.players[i]; if (!p) return 'Player not found.';
+    if (i === g.turn && legal(g, i)) { const e = act(g, id, 'fold'); if (e) return e; }
+    p.out = true; log(g, `${p.name} is away and sits out.`);
     return null;
   }
   function settings(g, { sb, bb, start }) {
@@ -189,7 +233,7 @@
       const w = live[0], amt = g.collected;
       w.chips += amt; w.stats.won++; w.stats.chipsWon += amt; w.stats.biggest = Math.max(w.stats.biggest, amt);
       log(g, `${w.name} wins ${amt} — everyone else folded.`);
-      g.lastWin = { names: [w.name], amt, hand: g.hand };
+      g.lastWin = { names: [w.name], each: [amt], amt, hand: g.hand };
       endHand(g); return;
     }
     const needs = p => canAct(p) && (!p.acted || p.bet < g.cur);
@@ -245,7 +289,7 @@
         : `${nm} ${pt.amt}: ${ws.map(i => ps[i].name).join(' & ')}${ws.length > 1 ? ' split it' : ' wins'}.`);
     });
     real.forEach(i => { const s = ps[i].stats; s.won++; s.chipsWon += got[i]; s.biggest = Math.max(s.biggest, got[i]); });
-    g.lastWin = { names: [...real].map(i => ps[i].name), amt: [...real].reduce((a, i) => a + got[i], 0), hand: g.hand };
+    g.lastWin = { names: [...real].map(i => ps[i].name), each: [...real].map(i => got[i]), amt: [...real].reduce((a, i) => a + got[i], 0), hand: g.hand };
     endHand(g);
     return null;
   }
@@ -272,6 +316,6 @@
   }
 
   const api = { STREETS, fresh, norm, clone, inHand, canAct, potTotal, byId, legal, potRaiseTo, pots, potName,
-    addPlayer, removePlayer, adjust, toggleOut, settings, startHand, act, award, cancelHand, resetStats, resetChips, newGame };
+    log, addPlayer, removePlayer, kick, unkick, setOut, foldAway, adjust, toggleOut, settings, startHand, act, award, cancelHand, resetStats, resetChips, newGame };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.Poker = api;
 })(typeof window !== 'undefined' ? window : globalThis);
