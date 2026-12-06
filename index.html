@@ -1,0 +1,659 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Poker Chip Table</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
+<style>
+/* VOICE: a sleek late-night card app — dark, quiet chrome, the table glowing in the middle.
+   IDEA: a phone poker client in portrait: vertical felt oval, seats on the rail, controls in the thumb zone.
+   PICTURE: the table itself — nameplates with gold stacks, action bubbles, face-down board, pot pills.
+   COLOUR and TYPE: near-black room, deep green felt, walnut rail; gold stacks, yellow street titles; red / charcoal / blue actions. Inter throughout.
+   LAYOUT: table fills the screen; action bar at the bottom; menu drawer (docked on wide screens) holds players, QR, settings and log. */
+:root{color-scheme:dark;--room:#0d0c09;--panel:#16171a;--panel2:#1f2024;--line:#ffffff1a;--ink:#f3f1ea;--mute:#a7a59d;--gold:#e8bb4f;--yellow:#fff23d;--felt:#1d5a3f;--felt2:#0f3a28;--rail:#3a2414;--red1:#cf3646;--red2:#8e0812;--blue1:#1b8dff;--blue2:#0053ad;--ch1:#34353a;--ch2:#1c1d20}
+*{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
+html,body{height:100%}
+body{margin:0;background:var(--room);color:var(--ink);font:15px/1.45 Inter,system-ui,-apple-system,sans-serif;overflow:hidden}
+button,input{font:inherit;color:inherit}
+button{cursor:pointer;border:0;background:none}
+button:disabled{cursor:not-allowed;opacity:.4}
+button:focus-visible,input:focus-visible,[tabindex]:focus-visible{outline:2px solid #fff;outline-offset:2px}
+.num{font-variant-numeric:tabular-nums;white-space:nowrap}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style></head><body>
+
+<style>
+#app{display:flex;height:100dvh;justify-content:center}
+#stage{position:relative;flex:0 1 560px;height:100%;overflow:hidden;background:radial-gradient(ellipse 120% 70% at 50% 40%,#2a2117 0%,#15110c 45%,var(--room) 80%)}
+.top{position:absolute;left:0;right:0;top:0;z-index:12;display:flex;align-items:center;justify-content:space-between;gap:8px;padding:max(12px,env(safe-area-inset-top)) 14px 0}
+.ib{width:44px;height:44px;border-radius:50%;display:grid;place-items:center;background:#1d1d1dcc;border:1px solid #ffffff29;backdrop-filter:blur(6px)}
+.ib svg{width:20px;height:20px}
+.ib[hidden]{display:none}
+.rgt{display:flex;gap:8px}
+#pill{font-size:12px;color:var(--mute);background:#1d1d1dcc;border:1px solid #ffffff1f;border-radius:99px;padding:5px 12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#pill i{display:inline-block;width:7px;height:7px;border-radius:50%;background:#777;margin-right:6px;vertical-align:1px}
+#pill.on i{background:#34d17a;box-shadow:0 0 6px #34d17a}
+/* the felt: a tall oval with a dark walnut rail */
+.felt{position:absolute;left:8%;right:8%;top:13%;bottom:20%;border-radius:50%/36%;
+ background:radial-gradient(ellipse at 50% 45%,#2c7652 0%,var(--felt) 40%,var(--felt2) 100%);
+ box-shadow:0 0 0 14px var(--rail),0 0 0 16px #5b3a20,0 0 0 18px #120b06,0 30px 60px #000c,inset 0 0 50px #0009}
+.felt::before{content:"";position:absolute;inset:5%;border-radius:50%/36%;border:2px solid #ffffff12}
+.mid{position:absolute;left:50%;top:47%;transform:translate(-50%,-50%) scale(clamp(.7,var(--s,1),1));width:86%;display:grid;justify-items:center;gap:8px}
+.potS{display:none;align-items:center;gap:6px;background:#002d20b0;border-radius:99px;padding:3px 12px 3px 6px;font-size:14px;font-weight:600}
+.potS.show{display:flex}
+.chipI{width:18px;height:18px;border-radius:50%;background:radial-gradient(circle,#fff 0 28%,#2f6fd6 29% 52%,#fff 53% 60%,#2f6fd6 61%);box-shadow:0 1px 2px #0008}
+.potT{background:#002d20b0;border-radius:18px;padding:4px 16px;text-align:center;min-width:96px}
+.potT small{display:block;font-size:10px;color:#d9e5d2;line-height:1.2}
+.potT b{display:block;color:#ffdd31;font-size:18px;font-weight:600;line-height:1.2}
+#board{display:flex;gap:4px;perspective:700px}
+.cd{width:clamp(36px,10.5vw,50px);aspect-ratio:45/60;border-radius:6px;border:1.5px dashed #ffffff26}
+.cd.on{border:0;background:#13202c url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12'%3E%3Cpath d='M6 0L12 6L6 12L0 6Z' fill='none' stroke='%23ffffff22'/%3E%3C/svg%3E");box-shadow:inset 0 0 0 2px #8aa0ad,inset 0 0 0 4px #13202c,inset 0 0 0 5px #ffffff30,0 3px 6px #0008}
+.cd.flip{animation:flip 1.6s cubic-bezier(.3,0,.25,1) both;animation-delay:var(--d,0s)}
+@keyframes flip{0%{transform:translateY(-30px) rotateY(0) scale(.9);opacity:0;background:#f7f4ec;box-shadow:0 8px 14px #0008}
+ 12%{opacity:1;transform:translateY(0) rotateY(0) scale(1.12);background:#f7f4ec;box-shadow:0 8px 14px #0008}
+ 49.9%{transform:rotateY(90deg) scale(1.12);background:#f7f4ec;box-shadow:0 8px 14px #0008}
+ 50%{transform:rotateY(90deg) scale(1.12)}100%{transform:rotateY(0) scale(1)}}
+.stakes{font-size:11px;color:#cfe0c466;letter-spacing:.04em;text-align:center}
+.stakes b{display:inline-block;background:#b6cca624;color:#cfe0c4aa;border-radius:20px;padding:1px 12px;font-size:15px;margin-bottom:3px;letter-spacing:.06em}
+/* street title + winner burst */
+#title{position:absolute;left:0;right:0;top:31%;transform-origin:center;text-align:center;color:var(--yellow);font-weight:900;font-size:22px;letter-spacing:.14em;text-shadow:0 0 10px #ffc80080;z-index:9;pointer-events:none;opacity:0}
+#title.go{animation:tin 2.2s both}
+@keyframes tin{0%{opacity:0;transform:translateY(-10px) scale(.9)}12%,70%{opacity:1;transform:none}100%{opacity:0}}
+#burst{position:absolute;inset:0;z-index:3;pointer-events:none;display:grid;place-items:center;opacity:0}
+#burst.go{animation:bfade 2.8s both}
+#burst .rays{position:absolute;left:50%;top:47%;width:150vmin;height:150vmin;transform:translate(-50%,-50%);background:repeating-conic-gradient(from 5deg,#fff43738 0deg 8deg,transparent 8deg 20deg);-webkit-mask-image:radial-gradient(circle,#000 4%,#0007 22%,transparent 45%);mask-image:radial-gradient(circle,#000 4%,#0007 22%,transparent 45%);animation:spin 8s linear infinite}
+#burst .txt{position:relative;background:#0d0c09b3;border-radius:16px;padding:8px 18px;text-align:center;margin-top:-4%}
+#burst .w1{color:var(--yellow);font-size:clamp(28px,8vw,40px);font-weight:900;text-shadow:0 2px 1px #7a5a00,0 0 20px #fbc900b0;line-height:1.05}
+#burst .w2{color:#fff5c6;font-size:22px;font-weight:800;text-shadow:0 0 12px #d4b000}
+@keyframes bfade{0%{opacity:0;transform:scale(.6)}15%,75%{opacity:1;transform:none}100%{opacity:0}}
+@keyframes spin{to{transform:translate(-50%,-50%) rotate(360deg)}}
+</style>
+<div id="app">
+<main id="stage" aria-label="Poker table">
+ <div class="top">
+  <button class="ib" id="bMenu" aria-label="Open menu"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button>
+  <span id="pill"><i></i><span>Starting…</span></span>
+  <div class="rgt">
+   <button class="ib" id="bUndo" aria-label="Undo the last change" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 14L4 9l5-5"/><path d="M4 9h10a6 6 0 010 12h-3"/></svg></button>
+   <button class="ib" id="bQrTop" aria-label="Show the join QR code" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><path d="M14 14h3v3h-3zM20 14v.01M14 20h.01M17 20h4v-3"/></svg></button>
+  </div>
+ </div>
+ <div class="felt" id="felt">
+  <div class="mid">
+   <div class="potS num" id="potS"><i class="chipI"></i><span id="potSv">0</span></div>
+   <div class="potT"><small id="potLbl">Total pot</small><b class="num" id="potT">0</b></div>
+   <div id="board" aria-label="Community cards"></div>
+   <div class="stakes"><b>NLH</b><br><span id="stakes">10 / 20</span></div>
+  </div>
+ </div>
+ <div id="title"></div>
+ <div id="burst"><div class="rays"></div><div class="txt"><div class="w1" id="bw1"></div><div class="w2 num" id="bw2"></div></div></div>
+ <div id="seats"></div>
+
+<style>
+/* seats on the rail */
+.seat{position:absolute;width:86px;transform:translate(-50%,-50%) scale(var(--s,1));text-align:center;z-index:4;transition:opacity .3s}
+.av{position:relative;width:46px;height:46px;margin:0 auto -8px;border-radius:50%;display:grid;place-items:center;font-weight:800;font-size:17px;color:#fff;border:2px solid #ffffff55;box-shadow:0 4px 10px #0009;transition:filter .2s}
+.plate{position:relative;background:linear-gradient(#20242c,#0b0e14);border:1.5px solid #6b6f86;border-radius:6px;padding:9px 4px 3px;box-shadow:0 3px 8px #000a}
+.plate b{display:block;font-size:11px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;line-height:1.3}
+.plate .stk{display:block;color:var(--gold);font-size:14px;line-height:1.3;border-top:1px solid #ffffff14;margin-top:2px;padding-top:1px}
+.seat.hero{width:104px}.seat.hero .av{width:54px;height:54px;font-size:20px}.seat.hero .plate b{font-size:12px}.seat.hero .stk{font-size:15px}
+.seat.acting .plate{border-color:#f4d778;box-shadow:0 0 0 1px #f4d77866,0 0 16px #f7d77fa6}
+.seat.acting .av::after{content:"•••";position:absolute;right:-8px;bottom:-2px;background:#5c5128;border:1px solid #e1c77b;border-radius:8px;padding:0 5px;color:#fff0ba;font-size:11px;line-height:15px;letter-spacing:1px;animation:dots 1.2s infinite}
+@keyframes dots{50%{opacity:.4}}
+.seat.folded .av{filter:brightness(.42) grayscale(.4)}
+.seat.out{opacity:.45}
+.fstat{position:absolute;left:0;right:0;top:14px;font-size:14.3px;font-weight:600;color:#e63156;z-index:3;text-shadow:0 1px 2px #000}
+.seat.hero .fstat{top:19px}
+.bub{position:absolute;left:50%;top:-18px;transform:translateX(-50%);z-index:6;border-radius:6px;padding:3px 9px;font-size:14.3px;font-weight:700;white-space:nowrap;box-shadow:0 2px 5px #0007;background:#146732}
+.bub.call{background:#2c8bc9}.bub.raise{background:#c6841b}.bub.bet{background:#237940}.bub.allin{background:#c83424}.bub.fold{background:#555}.bub.blind{background:#3d4350}
+.bdg{position:absolute;top:0;width:23px;height:23px;border-radius:50%;background:#a9d7fb;color:#173f63;border:1.5px solid #76b3df;font-size:13px;font-weight:900;line-height:20px;z-index:5;box-shadow:0 2px 6px #000a}
+.bdg.d{left:-3px;background:#ffd84a;color:#4a3500;border-color:#e0a800;box-shadow:0 0 6px #ffd84a99}.bdg.b{right:-3px;font-size:10.5px}
+.youtag{display:block;font-size:13px;color:var(--gold);font-weight:700;letter-spacing:.06em;margin-top:2px}
+.tb{position:absolute;transform:translate(-50%,-50%) scale(var(--s,1));z-index:3;display:flex;align-items:center;gap:4px;font-size:12px;font-weight:600;background:#00000059;border-radius:99px;padding:1px 8px 1px 3px;white-space:nowrap}
+.tb .chipI{width:15px;height:15px;background:radial-gradient(circle,#fff 0 28%,#c4283a 29% 52%,#fff 53% 60%,#c4283a 61%)}
+
+</style>
+
+<style>
+/* bottom dock: three wide action buttons */
+#dock{position:absolute;left:0;right:0;bottom:0;z-index:14;padding:8px 14px max(14px,env(safe-area-inset-bottom));background:linear-gradient(transparent,#0d0c09e6 30%)}
+.info{text-align:center;font-size:12px;color:#e3d9ba;margin-bottom:8px;min-height:17px}
+.info b{color:#f8d77f;font-weight:600}
+.acts{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.ab{height:52px;border-radius:14px;font-weight:700;font-size:15px;line-height:1.1;border:1px solid #ffffff10;box-shadow:inset 0 1px 0 #ffffff1c,0 3px 8px #0006;color:#fff;transition:transform .08s}
+.ab small{display:block;font-size:11px;font-weight:500;opacity:.85}
+.ab:active:not(:disabled){transform:scale(.97)}
+.ab.red{background:linear-gradient(#cf3646,#a10c18 65%,#870710)}
+.ab.ch{background:linear-gradient(var(--ch1),#212226 70%,var(--ch2))}
+.ab.blue{background:linear-gradient(#1b8dff,#0068d6 65%,#004b9d);border-color:#298feb55}
+.ab.wide{grid-column:1/-1}
+.ab.gold{background:linear-gradient(#f0cf6f,#c19a3c);color:#2c2410}
+.wait{text-align:center;color:var(--mute);font-size:14px;padding:6px 0 4px}
+.wait b{color:var(--ink)}
+/* raise sheet */
+#sheet{position:absolute;left:0;right:0;bottom:0;z-index:16;background:linear-gradient(#17181cf2,#0f1013);border-top:1px solid #ffffff1f;border-radius:20px 20px 0 0;padding:14px 14px max(14px,env(safe-area-inset-bottom));box-shadow:0 -20px 40px #000a;transform:translateY(105%);transition:transform .22s ease-out}
+#sheet.open{transform:none}
+.sh{display:grid;grid-template-columns:minmax(0,1fr) 92px;gap:14px}
+.amt{font-size:13px;color:var(--mute)}
+.rin{display:block;width:100%;margin:4px 0;min-height:54px;background:#0b0c0e;border:1px solid #ffffff2e;border-radius:12px;color:var(--gold);font-size:30px;font-weight:800;padding:0 12px}
+.rin::-webkit-inner-spin-button,.rin::-webkit-outer-spin-button{-webkit-appearance:none;margin:0}.rin{-moz-appearance:textfield;appearance:textfield}
+.rin:focus{border-color:var(--blue1);outline:none;box-shadow:0 0 0 3px #1b8dff44}
+.amt span{display:block;color:#e3d9ba}
+.amt span.warn{color:#ff8a80}
+.pre{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin:12px 0}
+.pb{height:46px;border-radius:12px;background:var(--panel2);border:1px solid var(--line);font-weight:700;font-size:14px;line-height:1.1}
+.pb small{display:block;font-size:11px;font-weight:500;color:var(--mute)}
+.pb.sel{border-color:var(--blue1);box-shadow:inset 0 0 0 1px var(--blue1);color:#9ccbff}
+.sbtn{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.6fr);gap:8px}
+.stackc{display:grid;grid-template-rows:auto minmax(0,1fr) auto;justify-items:center;gap:6px}
+.stlbl{font-size:12px;font-weight:800;color:#fff;min-height:16px;white-space:nowrap}
+#cs{position:relative;width:62px;height:230px;border-radius:10px;background:#ffffff0d;border:1px solid #ffffff1f;touch-action:none;cursor:ns-resize;overflow:hidden}
+#cs .fill{position:absolute;left:4px;right:4px;bottom:4px;border-radius:6px;background:repeating-linear-gradient(0deg,#1b1b1b 0 4px,#f2f2f2 4px 6px,#1b1b1b 6px 9px,#c9c9c9 9px 10px);box-shadow:inset 0 0 0 1px #ffffff40,0 0 10px #0008;transition:height .05s}
+#cs .fill::before{content:"";position:absolute;inset:0;background:repeating-linear-gradient(90deg,transparent 0 8px,#00000055 8px 12px)}
+#cs .cap{position:absolute;left:2px;right:2px;height:12px;border-radius:50%;background:radial-gradient(ellipse,#f5f5f5,#9c9c9c);box-shadow:0 1px 3px #000}
+.pm{display:flex;gap:6px}
+.pm button{width:40px;height:40px;border-radius:50%;background:#1d1d1dcc;border:1px solid #ffffff3a;font-size:22px;line-height:1}
+@media(max-height:700px){#cs{height:170px}}
+</style>
+ <div id="dock" aria-live="polite"></div>
+ <div id="sheet" role="dialog" aria-label="Choose your raise">
+  <div class="sh">
+   <div>
+    <div class="amt"><label for="rIn" id="amtL">Raise to</label><input id="rIn" class="rin num" type="number" inputmode="numeric" enterkeyhint="done" autocomplete="off" aria-describedby="amtSub"><span id="amtSub" class="num"></span></div>
+    <div class="pre" id="pre"></div>
+    <div class="sbtn"><button class="ab ch" id="sCancel">Cancel</button><button class="ab blue" id="sGo">Raise</button></div>
+   </div>
+   <div class="stackc">
+    <div class="stlbl" id="stlbl"></div>
+    <div id="cs" role="slider" tabindex="0" aria-label="Raise size, drag up for more" aria-valuemin="0" aria-valuemax="400"><div class="fill" id="csf"><div class="cap" style="top:-6px"></div></div></div>
+    <div class="pm"><button id="sMinus" aria-label="Smaller raise">−</button><button id="sPlus" aria-label="Bigger raise">+</button></div>
+   </div>
+  </div>
+ </div>
+</main>
+
+<style>
+/* menu drawer (docked beside the table on wide screens) */
+#panel{position:fixed;inset:0 auto 0 0;width:min(420px,100vw);z-index:30;background:var(--panel);border-right:1px solid var(--line);transform:translateX(-102%);transition:transform .25s ease-out;overflow:auto;padding:max(14px,env(safe-area-inset-top)) 16px 30px}
+#panel.open{transform:none;box-shadow:20px 0 60px #000c}
+#scrim{position:fixed;inset:0;background:#0008;z-index:29;display:none}
+#scrim.show{display:block}
+@media(min-width:1000px){#panel{position:relative;inset:auto;transform:none;flex:0 0 400px;border-right:0;border-left:1px solid var(--line);height:100dvh}#scrim{display:none!important}#bMenu,.pclose{display:none!important}}
+.phead{display:flex;align-items:center;justify-content:space-between;margin-bottom:6px}
+.phead h1{font-size:20px;margin:0;font-weight:800}
+.sec{background:var(--panel2);border:1px solid var(--line);border-radius:16px;padding:14px;margin-top:12px}
+.sec h2{font-size:15px;margin:0 0 10px;font-weight:700}
+.btn{min-height:44px;padding:0 14px;border-radius:12px;background:#2a2b30;border:1px solid var(--line);font-weight:600}
+.btn.blue{background:linear-gradient(#1b8dff,#0068d6);border-color:#298feb55;color:#fff}
+.btn.red{background:linear-gradient(#cf3646,#a10c18);color:#fff}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+input.in{min-height:44px;border-radius:12px;border:1px solid #ffffff26;background:#101114;padding:0 12px;font-size:16px;width:100%}
+.prow{display:grid;grid-template-columns:34px minmax(0,1fr) auto;gap:10px;align-items:center;padding:9px 0;border-top:1px solid var(--line)}
+.prow:first-child{border-top:0}
+.mav{width:34px;height:34px;border-radius:50%;display:grid;place-items:center;font-weight:800;font-size:13px;color:#fff}
+.pn{font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ps{font-size:12px;color:var(--mute)}
+.pv{text-align:right}
+.pv b{color:var(--gold);font-size:15px}
+.up{color:#5fd394}.down{color:#ff8a80}
+.pctl{grid-column:2/-1;display:flex;flex-wrap:wrap;gap:6px}
+.pctl button{min-height:34px;padding:0 10px;border-radius:9px;background:#2a2b30;border:1px solid var(--line);font-size:13px;font-weight:600}
+.tot{display:flex;justify-content:space-between;border-top:1px solid var(--line);padding-top:10px;margin-top:4px;font-weight:700}
+.add{display:grid;grid-template-columns:minmax(0,1fr) 100px;gap:8px;margin-top:12px}
+.add .btn{grid-column:1/-1}
+.qrrow{display:flex;gap:14px;align-items:center}
+#qrS{background:#fff;border-radius:12px;padding:8px;line-height:0;cursor:zoom-in;flex:none}
+#qrS img,#qrS canvas{width:120px;height:120px}
+.set3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.set3 label{font-size:12px;color:var(--mute)}
+.stat{display:flex;justify-content:space-between;padding:6px 0;border-top:1px solid var(--line)}
+.big{font-size:40px;font-weight:800;color:var(--gold);line-height:1}
+#log{list-style:none;margin:0;padding:0;font-size:13px;max-height:320px;overflow:auto}
+#log li{display:grid;grid-template-columns:2.8em minmax(0,1fr);gap:6px;padding:5px 0;border-top:1px solid var(--line)}
+#log li span{color:var(--mute)}
+.mute{color:var(--mute);font-size:13px}
+.modal{position:fixed;inset:0;z-index:40;background:#000b;display:grid;place-items:center;padding:16px}
+.modal[hidden]{display:none}
+.dlg{background:var(--panel);border:1px solid var(--line);border-radius:20px;padding:20px;width:100%;max-width:420px;box-shadow:0 30px 60px #000}
+.dlg h3{margin:0 0 12px;font-size:20px}
+.opts{display:grid;gap:8px}.opts button{text-align:left;padding:10px 14px;line-height:1.3;min-height:52px}
+.opts small{display:block;color:var(--mute);font-weight:400;font-size:12px}
+#qrBig{background:#fff;border-radius:14px;padding:14px;width:max-content;max-width:100%;margin:0 auto 12px;line-height:0}
+#qrBig img,#qrBig canvas{width:min(280px,70vw);height:auto}
+.win{display:flex;flex-wrap:wrap;gap:8px;margin:8px 0 12px}
+.win label{display:flex;align-items:center;gap:8px;min-height:44px;padding:0 14px;border-radius:12px;background:var(--panel2);border:1px solid var(--line);font-weight:700;cursor:pointer}
+.win input{width:20px;height:20px;accent-color:var(--blue1)}
+.win label:has(input:checked){border-color:var(--blue1);box-shadow:inset 0 0 0 1px var(--blue1)}
+#toast{position:fixed;left:50%;top:70px;transform:translate(-50%,-20px);opacity:0;visibility:hidden;z-index:50;background:#181b15f5;border:1px solid #a88c4d;border-radius:10px;padding:10px 16px;font-size:14px;max-width:min(92vw,440px);text-align:center;transition:.2s}
+#toast.show{opacity:1;visibility:visible;transform:translate(-50%,0)}
+</style>
+<div id="scrim"></div>
+<aside id="panel" aria-label="Menu"></aside>
+</div>
+<div class="modal" id="mReset" hidden><div class="dlg" role="dialog" aria-modal="true" aria-labelledby="rT"><h3 id="rT">Reset</h3><div id="rBody"></div></div></div>
+<div class="modal" id="mQr" hidden><div class="dlg" role="dialog" aria-modal="true" aria-labelledby="qT" style="text-align:center"><h3 id="qT">Scan to join</h3><div id="qrBig"></div><p class="mute" id="qrLink" style="overflow-wrap:anywhere"></p><p class="mute" style="margin:0 0 12px;text-align:left">This opens the table on claude.ai. Sign in to Claude, and the table appears. If your phone opens the Claude app’s home screen instead, open the link in Safari or Chrome.</p><button class="btn blue" id="qrClose" style="width:100%">Done</button></div></div>
+<div class="modal" id="mWin" hidden><div class="dlg" role="dialog" aria-modal="true" aria-labelledby="wT"><h3 id="wT">Showdown</h3><div id="wBody"></div></div></div>
+<div id="toast" role="status"></div>
+
+<script src="engine.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+<script>
+{
+const DEFAULT_URL = "https://claude.ai/artifact/1rchMgfFctBm1rKoXx5zN8";
+const joinUrl = () => (typeof G.joinUrl === "string" && /^https:\/\/claude\.ai\/\S+$/.test(G.joinUrl)) ? G.joinUrl : DEFAULT_URL;
+const E = window.Poker;
+const $ = id => document.getElementById(id);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const fmt = n => (+n || 0).toLocaleString();
+const TAB = Math.random().toString(36).slice(2);
+const COLORS = ['#c4283a','#2a62c9','#1f8a5b','#c77a12','#7b3fb3','#0e8a9a','#b0306f','#6b7a14','#9a5532','#4a5a72'];
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+const STREET = { lobby: 'Lobby', preflop: 'Pre-flop', flop: 'Flop', turn: 'Turn', river: 'River', showdown: 'Showdown' };
+
+let canWrite = true;
+let G = E.fresh(), me = null, isHost = true, online = false, ref = null, lock = null, busy = false, loaded = false;
+let boardSeen = null, seenStreet = null, seenWin = undefined, lastTurnKey = '', sheetOpen = false, draft = { key: '', amt: 0 };
+try { const l = JSON.parse(localStorage.getItem('pokerLocal2') || 'null'); if (l) G = E.norm(l); } catch (e) {}
+
+let toastT;
+function toast(t){ const el = $('toast'); el.textContent = t; el.classList.add('show'); clearTimeout(toastT); toastT = setTimeout(() => el.classList.remove('show'), 3400); }
+const strip = g => { const c = E.clone(g); delete c.undo; return c; };
+
+// ---------- saving: local, or shared with a short lock so phones never overwrite each other ----------
+async function commit(fn, opts = {}){
+  if (busy) return; busy = true;
+  try {
+    if (!online) {
+      const g = E.norm(G); g.undo = (G.undo || []).slice(); const before = JSON.stringify(strip(G));
+      const err = fn(g); if (err) return toast(err);
+      if (opts.undo !== false) g.undo = [before, ...g.undo].slice(0, 6);
+      G = g; try { localStorage.setItem('pokerLocal2', JSON.stringify(G)); } catch (e) {}
+      render(); return;
+    }
+    let held = !lock || !lock.acquire;
+    for (let i = 0; !held && i < 14; i++) {
+      try { const r = await lock.acquire({ holder: TAB, ttlMs: 1000 }); held = r && r.acquired; } catch (e) { held = true; }
+      if (!held) await sleep(180 + Math.random() * 220);
+    }
+    if (!held) return toast('The table is busy — try again.');
+    const snap = await ref.get();
+    const base = snap && snap.exists ? snap.data() : G;
+    const g = E.norm(base); g.undo = (base.undo || []).slice(); const before = JSON.stringify(strip(base));
+    const err = fn(g); if (err) return toast(err);
+    if (opts.undo !== false) g.undo = [before, ...g.undo].slice(0, 6);
+    g.v = (g.v || 0) + 1;
+    await ref.set(JSON.parse(JSON.stringify(g)));
+    G = g; render();
+  } catch (e) {
+    toast(e && e.code === 'invalid_argument' ? 'Your access is view-only. Ask the host to invite your email as an Editor.' : 'Couldn’t save: ' + ((e && e.message) || e));
+  } finally { busy = false; }
+}
+function undo(){
+  commit(g => {
+    if (!g.undo || !g.undo.length) return 'Nothing to undo.';
+    const prev = E.norm(JSON.parse(g.undo[0])), rest = g.undo.slice(1);
+    Object.keys(g).forEach(k => delete g[k]); Object.assign(g, prev, { undo: rest });
+    g.log.unshift({ h: g.hand, t: 'Last change undone.' });
+  }, { undo: false });
+}
+
+// ---------- helpers ----------
+const mySeat = () => me ? G.players.findIndex(p => p.uid === me) : -1;
+const canControl = i => isHost || (i >= 0 && i === mySeat());
+const color = p => COLORS[Math.abs([...p.id].reduce((a, c) => (a * 31 + c.charCodeAt(0)) | 0, 7)) % COLORS.length];
+const initials = n => n.split(' ').map(w => w[0]).join('').slice(0, 2).toUpperCase();
+const bubble = p => {
+  const l = p.last || ''; if (!l) return '';
+  const cls = /^Call/.test(l) ? 'call' : /^Raise/.test(l) ? 'raise' : /^Bet/.test(l) ? 'bet' : l === 'All-in' ? 'allin' : l === 'Fold' ? 'fold' : /blind/.test(l) ? 'blind' : '';
+  return `<span class="bub ${cls}">${esc(l.replace('Small blind', 'SB').replace('Big blind', 'BB'))}</span>`;
+};
+
+// ---------- render ----------
+function render(){
+  renderDock(); renderTable(); renderPanel(); effects();
+  $('bUndo').hidden = !isHost; $('bUndo').disabled = !(G.undo && G.undo.length);
+  $('bQrTop').hidden = !(isHost && online);
+  const pill = $('pill');
+  pill.className = online ? 'on' : '';
+  pill.lastChild.textContent = online ? (isHost ? 'Hosting' : (mySeat() >= 0 ? 'Seated' : 'Watching')) + (G.hand ? ` · Hand ${G.hand}` : '') : (loaded ? 'This device' + (G.hand ? ` · Hand ${G.hand}` : '') : 'Connecting…');
+  const k = G.hand + G.street + G.turn;
+  if (G.turn >= 0 && G.turn === mySeat() && k !== lastTurnKey && loaded) { try { navigator.vibrate && navigator.vibrate([90, 50, 90]); } catch (e) {} }
+  lastTurnKey = k;
+}
+
+function renderTable(){
+  const ps = G.players, n = ps.length, stage = $('stage'), seats = $('seats');
+  const W = stage.clientWidth, H = stage.clientHeight;
+  // pot pills
+  const total = E.potTotal(G);
+  $('potT').textContent = fmt(total);
+  $('potLbl').textContent = G.street === 'lobby' ? (G.lastWin ? 'Last pot' : 'Total pot') : 'Total pot';
+  if (G.street === 'lobby' && G.lastWin) $('potT').textContent = fmt(G.lastWin.amt);
+  $('potS').classList.toggle('show', G.street !== 'lobby' && G.collected > 0 && G.collected !== total);
+  $('potSv').textContent = fmt(G.collected);
+  $('stakes').textContent = `${fmt(G.sb)} / ${fmt(G.bb)}`;
+  // board: blank cards flip to their backs as each street is dealt
+  const dealt = { flop: 3, turn: 4, river: 5, showdown: 5 }[G.street] || 0;
+  const from = boardSeen && boardSeen.hand === G.hand ? boardSeen.n : (boardSeen ? 0 : dealt);
+  boardSeen = { hand: G.hand, n: dealt };
+  $('board').innerHTML = [0,1,2,3,4].map(i => `<i class="cd${i < dealt ? ' on' : ''}${i < dealt && i >= from ? ' flip' : ''}" style="--d:${(Math.max(0, i - from) * 0.6).toFixed(1)}s"></i>`).join('');
+  // fit table + seats into the space between the top bar and the action bar
+  const topB = stage.querySelector('.top').getBoundingClientRect().bottom - stage.getBoundingClientRect().top;
+  const dockH = $('dock').offsetHeight;
+  const safeT = topB + 8, safeB = H - dockH - 6, safeH = Math.max(200, safeB - safeT);
+  const sc = Math.max(0.62, Math.min(1, safeH / 560, W / 400));
+  const seatW = 92 * sc, seatH = 86 * sc, bubH = 22 * sc;
+  const cx = W / 2, cy = safeT + bubH / 2 + (safeH - bubH) / 2;
+  const rx = Math.max(60, W / 2 - seatW / 2 - 6), ry = Math.max(60, (safeH - bubH) / 2 - seatH / 2 - 2);
+  const felt = $('felt');
+  const fx = rx - 4 * sc, fy = ry - 2 * sc;
+  Object.assign(felt.style, { left: (cx - fx) + 'px', top: (cy - fy) + 'px', width: 2 * fx + 'px', height: 2 * fy + 'px', right: 'auto', bottom: 'auto' });
+  stage.style.setProperty('--s', sc.toFixed(3));
+  $('title').style.top = (cy - fy * 0.5) + 'px';
+  const off = Math.max(0, mySeat());
+  let html = '';
+  ps.forEach((p, i) => {
+    const k = (i - off + n) % n;
+    const a = Math.PI / 2 + 2 * Math.PI * k / Math.max(n, 1);
+    const x = cx + rx * Math.cos(a), y = cy + ry * Math.sin(a);
+    const hero = k === 0 && (mySeat() >= 0 || !online);
+    const inPlay = G.street !== 'lobby' && p.inHand;
+    const cls = ['seat', hero ? 'hero' : '', i === G.turn ? 'acting' : '', inPlay && p.folded ? 'folded' : '', (p.out || (G.street !== 'lobby' && !p.inHand) || (G.street === 'lobby' && p.chips === 0)) ? 'out' : ''].join(' ');
+    const badges = (i === G.dealer ? '<span class="bdg d" title="Dealer">D</span>' : '') + (G.street !== 'lobby' && (i === G.sbI || i === G.bbI) ? `<span class="bdg b">${i === G.bbI ? 'BB' : 'SB'}</span>` : '');
+    const stat = inPlay && p.folded ? '<span class="fstat">Folded</span>' : p.out ? '<span class="fstat" style="color:#c9c9c9">Sitting out</span>' : '';
+    const bub = inPlay && !p.folded && i !== G.turn && !/blind/.test(p.last || '') ? bubble(p) : '';
+    html += `<div class="${cls}" style="left:${x}px;top:${y}px">${bub}${badges}<div class="av" style="background:${color(p)}">${esc(initials(p.name))}</div>${stat}<div class="plate"><b>${esc(p.name)}</b><span class="stk num">${fmt(p.chips)}</span></div>${p.uid && p.uid === me ? '<span class="youtag">YOU</span>' : ''}</div>`;
+    if (p.bet > 0) {
+      const bx = cx + (x - cx) * 0.6, by = cy + (y - cy) * 0.58;
+      html += `<div class="tb num" style="left:${bx}px;top:${by}px"><i class="chipI"></i>${fmt(p.bet)}</div>`;
+    }
+  });
+  seats.innerHTML = html;
+}
+
+// one-off animations: street title and winner burst
+function effects(){
+  if (!loaded) return;
+  const sk = G.hand + ':' + G.street;
+  if (seenStreet !== null && sk !== seenStreet && G.street !== 'lobby') {
+    const t = $('title'); t.textContent = STREET[G.street].toUpperCase(); t.classList.remove('go'); void t.offsetWidth; t.classList.add('go');
+  }
+  seenStreet = sk;
+  const wk = G.lastWin ? G.lastWin.hand + ':' + G.lastWin.names.join() : null;
+  if (seenWin !== undefined && wk && wk !== seenWin) {
+    const mine = mySeat() >= 0 && G.lastWin.names.includes(G.players[mySeat()].name);
+    $('bw1').textContent = mine ? 'YOU WIN!' : (G.lastWin.names.join(' & ') + (G.lastWin.names.length > 1 ? ' SPLIT' : ' WINS')).toUpperCase();
+    $('bw2').textContent = '+' + fmt(G.lastWin.amt);
+    const b = $('burst'); b.classList.remove('go'); void b.offsetWidth; b.classList.add('go');
+  }
+  seenWin = wk;
+}
+
+function renderDock(){
+  const d = $('dock'), ps = G.players, mi = mySeat();
+  if (G.street !== 'preflop' && G.street !== 'flop' && G.street !== 'turn' && G.street !== 'river') closeSheet();
+  if (!ps.length) {
+    d.innerHTML = isHost ? `<div class="info">Add players from the menu${online ? ' or let friends scan the QR code' : ''}.</div><div class="acts"><button class="ab blue wide" id="dMenu">Add players</button></div>`
+      : `<div class="wait">Waiting for the host to set up the table…</div>`;
+    return;
+  }
+  if (G.street === 'lobby') {
+    const ready = ps.filter(p => p.chips > 0 && !p.out).length;
+    if (isHost) d.innerHTML = `<div class="info">${ready < 2 ? 'You need 2 players with chips to deal.' : G.lastWin ? `Hand ${G.lastWin.hand}: <b>${esc(G.lastWin.names.join(' & '))}</b> won <b>${fmt(G.lastWin.amt)}</b>` : `${ready} players ready · blinds <b>${fmt(G.sb)}/${fmt(G.bb)}</b>`}</div><div class="acts"><button class="ab blue wide" id="bDeal" ${ready < 2 ? 'disabled' : ''}>Deal hand ${G.hand + 1}</button></div>`;
+    else d.innerHTML = `<div class="wait">${mi < 0 ? (canWrite ? 'Tap below to take a seat.' : 'You’re watching — view-only access.') : 'Waiting for the host to deal…'}</div>${mi < 0 ? `<div class="acts"><button class="ab blue wide" id="dMenu">${canWrite ? 'Join table' : 'How to join'}</button></div>` : ''}`;
+    return;
+  }
+  if (G.street === 'showdown') {
+    d.innerHTML = isHost ? `<div class="info">Showdown — turn your cards over.</div><div class="acts"><button class="ab gold wide" id="bPick">Choose the winner</button></div>`
+      : `<div class="wait"><b>Showdown!</b> Show your cards — the host picks the winner.</div>`;
+    return;
+  }
+  const t = G.turn, p = ps[t], L = E.legal(G, t);
+  if (!p || !L) { d.innerHTML = '<div class="wait">…</div>'; return; }
+  if (!canControl(t)) {
+    const you = mi >= 0 ? ps[mi] : null;
+    d.innerHTML = `<div class="wait">Waiting for <b>${esc(p.name)}</b>…${you ? ` · You: <b class="num">${fmt(you.chips)}</b>` : ''}</div>`;
+    return;
+  }
+  const who = t === mi ? 'Your turn' : `${esc(p.name)} to act`;
+  const call = L.canCheck ? `<button class="ab ch" id="aCheck">Check</button>` : `<button class="ab ch" id="aCall">Call<small class="num">${fmt(L.callAmt)}${L.callAmt >= p.chips ? ' · all-in' : ''}</small></button>`;
+  let third;
+  if (L.canRaise) third = `<button class="ab blue" id="aRaiseOpen">${G.cur ? 'Raise' : 'Bet'}<small>${L.max <= L.minTo ? 'all-in ' + fmt(L.max) : 'min ' + fmt(L.minTo)}</small></button>`;
+  else third = `<button class="ab blue" disabled title="${L.closed ? 'Raising is closed: the last all-in was not a full raise' : 'Not enough chips to raise'}">Raise<small>${L.closed ? 'closed' : '—'}</small></button>`;
+  d.innerHTML = `<div class="info"><b>${who}</b> · stack <b class="num">${fmt(p.chips)}</b> · pot <b class="num">${fmt(E.potTotal(G))}</b></div><div class="acts"><button class="ab red" id="aFold">Fold</button>${call}${third}</div>`;
+  if (sheetOpen) paintSheet();
+}
+
+// ---------- raise sheet: presets + chip-stack slider (0–400% of the pot) ----------
+function L0(){ return E.legal(G, G.turn); }
+function pctOf(a){ const L = L0(); return L && L.potAfterCall ? Math.round((a - G.cur) / L.potAfterCall * 100) : 0; }
+function amtOf(pct){ const L = L0(); return Math.max(L.minTo, Math.min(L.max, Math.round(G.cur + pct / 100 * L.potAfterCall))); }
+function openSheet(){ const L = L0(); if (!L || !L.canRaise) return; const key = `${G.hand}|${G.street}|${G.turn}|${G.cur}`; if (draft.key !== key) draft = { key, amt: L.minTo }; sheetOpen = true; $('sheet').classList.add('open'); paintSheet(); setTimeout(() => $('cs').focus({ preventScroll: true }), 50); }
+function closeSheet(){ sheetOpen = false; $('sheet').classList.remove('open'); }
+function setAmt(a){ const L = L0(); if (!L) return; draft.amt = Math.max(L.minTo, Math.min(L.max, Math.round(a))); paintSheet(); }
+function paintSheet(){
+  const L = L0(); if (!L || !L.canRaise) { closeSheet(); return; }
+  const key = `${G.hand}|${G.street}|${G.turn}|${G.cur}`; if (draft.key !== key) draft = { key, amt: L.minTo };
+  const a = draft.amt = Math.max(L.minTo, Math.min(L.max, draft.amt)), all = a >= L.max, pct = pctOf(a);
+  $('amtL').textContent = G.cur ? 'Raise to' : 'Bet';
+  const ri = $('rIn'); ri.min = L.minTo; ri.max = L.max;
+  if (document.activeElement !== ri) ri.value = a;
+  const sub = $('amtSub'); sub.classList.remove('warn');
+  sub.textContent = `${pct}% of pot · min ${fmt(L.minTo)} · max ${fmt(L.max)}`;
+  const base = G.cur || G.bb;
+  const pre = [
+    ...[2, 3, 4].map(m => ({ l: `x${m}`, to: base * m })),
+    ...[[.5, '½ pot'], [.75, '¾ pot'], [1, 'Pot']].map(([f, l]) => ({ l, to: E.potRaiseTo(G, G.turn, f) })),
+  ];
+  $('pre').innerHTML = pre.map(o => { const ok = o.to >= L.minTo && o.to <= L.max; return `<button class="pb${ok && o.to === a ? ' sel' : ''}" data-to="${o.to}" ${ok ? '' : 'disabled'}>${o.l}<small class="num">${fmt(o.to)}</small></button>`; }).join('');
+  $('sGo').innerHTML = all ? `All-in<small class="num" style="display:block;font-size:11px;font-weight:500">${fmt(a)}</small>` : `${G.cur ? 'Raise to' : 'Bet'} <span class="num">${fmt(a)}</span>`;
+  $('stlbl').textContent = all ? 'All In' : `${Math.max(0, Math.min(400, pct))}%`;
+  const h = all ? 100 : Math.max(4, Math.min(100, pct / 400 * 100));
+  $('csf').style.height = `calc(${h}% - 8px)`;
+  const cs = $('cs'); cs.setAttribute('aria-valuenow', Math.max(0, Math.min(400, pct))); cs.setAttribute('aria-valuetext', `${fmt(a)} chips, ${pct}% of pot${all ? ', all-in' : ''}`);
+}
+function stackFromY(clientY){
+  const r = $('cs').getBoundingClientRect(); const f = Math.max(0, Math.min(1, (r.bottom - clientY) / r.height));
+  if (f > 0.97) { setAmt(L0().max); return; }
+  setAmt(amtOf(Math.round(f * 400 / 5) * 5));
+}
+{
+  const cs = $('cs'); let drag = false;
+  cs.addEventListener('pointerdown', e => { drag = true; cs.setPointerCapture(e.pointerId); stackFromY(e.clientY); });
+  cs.addEventListener('pointermove', e => { if (drag) stackFromY(e.clientY); });
+  cs.addEventListener('pointerup', () => { drag = false; });
+  cs.addEventListener('pointercancel', () => { drag = false; });
+  cs.addEventListener('keydown', e => {
+    const L = L0(); if (!L) return;
+    const step = Math.max(1, G.bb);
+    if (e.key === 'ArrowUp' || e.key === 'ArrowRight') { setAmt(draft.amt + step); e.preventDefault(); }
+    else if (e.key === 'ArrowDown' || e.key === 'ArrowLeft') { setAmt(draft.amt - step); e.preventDefault(); }
+    else if (e.key === 'PageUp') { setAmt(amtOf(pctOf(draft.amt) + 25)); e.preventDefault(); }
+    else if (e.key === 'PageDown') { setAmt(amtOf(pctOf(draft.amt) - 25)); e.preventDefault(); }
+    else if (e.key === 'Home') { setAmt(L.minTo); e.preventDefault(); }
+    else if (e.key === 'End') { setAmt(L.max); e.preventDefault(); }
+    else if (e.key === 'Enter') { $('sGo').click(); }
+  });
+}
+
+// typing an exact amount
+{
+  const ri = $('rIn');
+  ri.addEventListener('input', () => {
+    const L = L0(); if (!L) return;
+    const v = Math.floor(+ri.value), sub = $('amtSub');
+    if (!v) { sub.textContent = 'Type an amount'; sub.classList.add('warn'); return; }
+    if (v < L.minTo) { sub.textContent = `Minimum is ${fmt(L.minTo)}`; sub.classList.add('warn'); return; }
+    draft.amt = Math.min(v, L.max); paintSheet();
+    if (v > L.max) { sub.textContent = `That’s more than you have — all-in is ${fmt(L.max)}`; sub.classList.add('warn'); }
+  });
+  ri.addEventListener('focus', () => ri.select());
+  ri.addEventListener('blur', () => { if (sheetOpen) setTimeout(paintSheet, 0); });
+  ri.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); $('sGo').click(); } });
+}
+
+// ---------- showdown dialog ----------
+function openWinner(){
+  const list = E.pots(G), ps = G.players;
+  $('wBody').innerHTML = `<p class="mute" style="margin:0 0 10px">Tick who won each pot. Tick more than one for a tie.</p>` + list.map((pt, k) => {
+    const name = list.length > 1 ? (k === 0 ? 'Main pot' : `Side pot ${k}`) : 'Pot';
+    if (pt.elig.length === 1) return `<p style="margin:0 0 10px"><b>${name} <span class="num">${fmt(pt.amt)}</span></b> <span class="mute">goes back to ${esc(ps[pt.elig[0]].name)} — nobody else is in it.</span></p>`;
+    return `<div><b>${name}</b> <span class="num" style="color:var(--gold)">${fmt(pt.amt)}</span></div><div class="win">${pt.elig.map(i => `<label><input type="checkbox" data-pot="${k}" value="${esc(ps[i].id)}"> ${esc(ps[i].name)}</label>`).join('')}</div>`;
+  }).join('') + `<div class="row" style="justify-content:flex-end"><button class="btn" data-close="mWin">Not yet</button><button class="btn blue" id="bAward">Award ${list.length > 1 ? 'pots' : 'pot'}</button></div>`;
+  $('mWin').hidden = false;
+}
+
+// ---------- menu panel ----------
+function renderPanel(){
+  const ps = G.players, lobby = G.street === 'lobby', mi = mySeat();
+  const keepStep = $('step') ? $('step').value : 100;
+  const stepV = Math.max(1, Math.floor(+keepStep) || 100);
+  const scroll = $('panel').scrollTop;
+  let h = `<div class="phead"><h1>Poker Chip Table</h1><button class="ib pclose" id="pClose" aria-label="Close menu"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>`;
+  // your seat / join
+  if (!isHost && online) {
+    if (mi < 0 && !canWrite) h += `<section class="sec"><h2>You’re watching</h2><p style="margin:0 0 8px">You can see the table live, but your access is view-only, so you can’t take a seat yet.</p><p class="mute" style="margin:0">Ask the host to open <b>Share</b> on this page and invite your email as an <b>Editor</b>, then reopen the link.</p></section>`;
+    else if (mi < 0) h += `<section class="sec"><h2>Join this table</h2><p class="mute" style="margin:0 0 10px">You’ll start with ${fmt(G.start)} chips. If the host already added you, type the same name to take that seat.</p><div class="row"><input class="in" id="jName" placeholder="Your name" maxlength="20" autocomplete="nickname" style="flex:1 1 150px"><button class="btn blue" id="bJoin">Join</button></div></section>`;
+    else { const p = ps[mi], net = p.chips + (lobby ? 0 : p.inv) - p.buyIn; h += `<section class="sec"><h2>Your seat</h2><div class="big num">${fmt(p.chips)}</div><div class="mute" style="margin-bottom:8px">chips</div><div class="stat"><span>Net</span><b class="num ${net > 0 ? 'up' : net < 0 ? 'down' : ''}">${net > 0 ? '+' : ''}${fmt(net)}</b></div><div class="stat"><span>Hands won</span><b class="num">${p.stats.won} of ${p.stats.played}</b></div><div class="stat"><span>Chips won</span><b class="num">${fmt(p.stats.chipsWon)}</b></div><div class="stat"><span>Biggest pot</span><b class="num">${fmt(p.stats.biggest)}</b></div></section>`; }
+  }
+  if (isHost && online) h += `<section class="sec"><h2>Join from a phone</h2><div class="qrrow"><div id="qrS" role="button" tabindex="0" aria-label="Show a bigger QR code"></div><div><p style="margin:0 0 6px;font-size:14px">Friends scan this, type their name, and get their own chips and buttons.</p><p class="mute" style="margin:0 0 8px">First open <b>Share</b> on this page and invite each friend’s email as <b>Editor</b> (on a Team plan, Contributor works too). They need a Claude account. A public link only lets people watch.</p><div class="row"><button class="btn" id="bBigQr">Bigger</button><button class="btn" id="bCopy">Copy link</button></div></div></div>
+    <details style="margin-top:12px"${joinUrl() === DEFAULT_URL ? ' open' : ''}><summary style="cursor:pointer;font-weight:600">QR opens the wrong page?</summary>
+    <p class="mute" style="margin:8px 0">Paste the link from this page’s <b>Share → Copy link</b> here, and the QR code will use it.</p>
+    <div class="row"><input class="in" id="jUrl" type="url" inputmode="url" placeholder="https://claude.ai/…" value="${esc(joinUrl() === DEFAULT_URL ? '' : joinUrl())}" style="flex:1 1 200px"><button class="btn blue" id="bUrl">Use link</button></div></details></section>`;
+  if (isHost && !online && loaded) h += `<section class="sec"><h2>One-device game</h2><p class="mute" style="margin:0">The shared table isn’t available here, so this game lives on this device. Pass it around — everything else works.</p></section>`;
+  // players
+  h += `<section class="sec"><h2>Players &amp; chips</h2>` + (ps.map((p, i) => {
+    const net = p.chips + (lobby ? 0 : p.inv) - p.buyIn;
+    const tags = [p.uid && p.uid === me ? 'you' : '', p.uid && isHost && p.uid !== me ? 'phone' : '', p.out ? 'sitting out' : '', i === G.dealer ? 'dealer' : ''].filter(Boolean).join(' · ');
+    return `<div class="prow"><div class="mav" style="background:${color(p)}">${esc(initials(p.name))}</div><div><div class="pn">${esc(p.name)}</div><div class="ps">${p.stats.won}/${p.stats.played} won · best ${fmt(p.stats.biggest)}${tags ? ' · ' + tags : ''}</div></div><div class="pv"><b class="num">${fmt(p.chips)}</b><div class="ps num ${net > 0 ? 'up' : net < 0 ? 'down' : ''}">${net > 0 ? '+' : ''}${fmt(net)}</div></div>
+      ${isHost && lobby ? `<div class="pctl"><button data-adj="${esc(p.id)}" data-s="1" aria-label="Add ${esc(stepV)} chips to ${esc(p.name)}">+${esc(stepV)}</button><button data-adj="${esc(p.id)}" data-s="-1" aria-label="Take ${esc(stepV)} chips from ${esc(p.name)}">−${esc(stepV)}</button><button data-out="${esc(p.id)}">${p.out ? 'Sit in' : 'Sit out'}</button>${!p.uid ? `<button data-me="${esc(p.id)}" title="Put this seat at the bottom of your screen">Me</button>` : ''}<button data-rm="${esc(p.id)}" aria-label="Remove ${esc(p.name)}">✕</button></div>` : ''}</div>`;
+  }).join('') || '<p class="mute" style="margin:0">No one at the table yet.</p>') +
+  `<div class="tot"><span>Total chips in play</span><span class="num">${fmt(ps.reduce((a, p) => a + p.chips + p.bet, 0) + G.collected)}</span></div>` +
+  (isHost ? `<div class="add"><input class="in" id="nName" placeholder="Player name" maxlength="20" autocomplete="off"><input class="in" id="nChips" type="number" inputmode="numeric" placeholder="${fmt(G.start)}" aria-label="Starting chips"><button class="btn blue" id="bAdd">Add player</button></div>
+    ${lobby && ps.length ? `<div class="row mute" style="margin-top:10px"><label for="step">Chip buttons change by</label><input class="in" id="step" type="number" inputmode="numeric" value="${esc(keepStep)}" min="1" style="width:90px"></div>` : ''}${!lobby ? '<p class="mute" style="margin:10px 0 0">Chip and seat changes open up between hands.</p>' : ''}` : '') + `</section>`;
+  // settings + reset
+  if (isHost) {
+    h += `<section class="sec"><h2>Table</h2>` + (lobby ? `<div class="set3"><label>Small blind<input class="in" id="sSb" type="number" inputmode="numeric" value="${G.sb}"></label><label>Big blind<input class="in" id="sBb" type="number" inputmode="numeric" value="${G.bb}"></label><label>Start chips<input class="in" id="sSt" type="number" inputmode="numeric" value="${G.start}"></label></div><div class="row" style="margin-top:10px"><button class="btn" id="bSet">Save</button><button class="btn" id="bDouble">Double blinds</button></div>` : `<p class="mute" style="margin:0 0 4px">Blinds ${fmt(G.sb)}/${fmt(G.bb)} — change them between hands.</p>`) +
+      `<div class="row" style="margin-top:12px"><button class="btn" id="bUndo2" ${G.undo && G.undo.length ? '' : 'disabled'}>Undo last change</button><button class="btn red" id="bReset">Reset…</button></div></section>`;
+  }
+  h += `<section class="sec"><h2>Hand log</h2><ol id="log">${G.log.map(l => `<li><span>${l.h ? '#' + l.h : ''}</span><div>${esc(l.t)}</div></li>`).join('') || '<li><span></span><div class="mute">Nothing yet.</div></li>'}</ol></section>`;
+  // keep anything the host is typing
+  const keep = {}; ['nName', 'nChips', 'jName', 'sSb', 'sBb', 'sSt'].forEach(id => { const el = $(id); if (el && document.activeElement === el) keep[id] = el.value; });
+  const focused = document.activeElement && document.activeElement.id;
+  $('panel').innerHTML = h; $('panel').scrollTop = scroll;
+  Object.entries(keep).forEach(([id, v]) => { const el = $(id); if (el) el.value = v; });
+  if (focused && keep[focused] !== undefined && $(focused)) $(focused).focus();
+  if (isHost && online) drawQr($('qrS'), 120);
+}
+function drawQr(el, size){
+  if (!el) return; el.innerHTML = '';
+  if (window.QRCode) new QRCode(el, { text: joinUrl(), width: size * 2, height: size * 2, correctLevel: QRCode.CorrectLevel.M });
+  else el.textContent = 'QR unavailable';
+}
+function openPanel(){ $('panel').classList.add('open'); $('scrim').classList.add('show'); }
+function closePanel(){ $('panel').classList.remove('open'); $('scrim').classList.remove('show'); }
+
+// ---------- reset dialog ----------
+function openReset(step){
+  const m = $('mReset'), b = $('rBody'); m.hidden = false;
+  const opts = [
+    G.street !== 'lobby' && ['cancel', 'Cancel this hand', 'Everyone gets back what they put in.'],
+    ['stats', 'Reset stats', 'Clear hands won, biggest pot and net. Chips stay.'],
+    ['chips', `Reset everyone to ${fmt(G.start)} chips`, 'Same players, fresh stacks.'],
+    ['all', 'New game', 'Remove all players, chips and history.'],
+  ].filter(Boolean);
+  if (!step) { b.innerHTML = `<div class="opts">${opts.map(([k, t, d]) => `<button class="btn" data-r="${k}">${t}<small>${d}</small></button>`).join('')}<button class="btn" data-close="mReset">Close</button></div>`; return; }
+  const [, t, d] = opts.find(o => o[0] === step);
+  b.innerHTML = `<p style="margin:0 0 4px"><b>${t}?</b></p><p class="mute" style="margin:0 0 14px">${d} You can undo this right after.</p><div class="row"><button class="btn red" data-go="${step}">Yes, ${t.toLowerCase()}</button><button class="btn" data-r="back">Back</button></div>`;
+}
+
+// ---------- events ----------
+document.addEventListener('click', e => {
+  const b = e.target.closest('button, #qrS'); if (!b) return;
+  const t = G.turn, pid = G.players[t] && G.players[t].id, id = b.id;
+  if (id === 'bMenu' || id === 'dMenu') openPanel();
+  else if (id === 'pClose') closePanel();
+  else if (id === 'bAdd') { const n = $('nName').value, c = $('nChips').value; commit(g => E.addPlayer(g, { name: n, chips: c })).then(() => { const el = $('nName'); if (el) el.focus(); }); }
+  else if (id === 'bJoin') { const n = $('jName').value; commit(g => E.addPlayer(g, { name: n, uid: me }), { undo: false }).then(() => { if (mySeat() >= 0) closePanel(); }); }
+  else if (id === 'bDeal') commit(g => E.startHand(g));
+  else if (id === 'aFold') commit(g => E.act(g, pid, 'fold'));
+  else if (id === 'aCheck') commit(g => E.act(g, pid, 'check'));
+  else if (id === 'aCall') commit(g => E.act(g, pid, 'call'));
+  else if (id === 'aRaiseOpen') openSheet();
+  else if (id === 'sCancel') closeSheet();
+  else if (id === 'sGo') {
+    const L = L0(); if (!L) return;
+    const typed = Math.floor(+$('rIn').value);
+    if (typed && typed < L.minTo) { toast(`The minimum ${G.cur ? 'raise is to' : 'bet is'} ${fmt(L.minTo)}.`); $('rIn').focus(); return; }
+    if (typed) draft.amt = Math.min(typed, L.max);
+    const a = draft.amt; $('rIn').blur(); closeSheet();
+    commit(g => E.act(g, pid, a >= L.max ? 'allin' : 'raise', a));
+  }
+  else if (id === 'sPlus') setAmt(draft.amt + Math.max(1, G.bb));
+  else if (id === 'sMinus') setAmt(draft.amt - Math.max(1, G.bb));
+  else if (b.classList.contains('pb')) setAmt(+b.dataset.to);
+  else if (id === 'bPick') openWinner();
+  else if (id === 'bAward') { const w = {}; document.querySelectorAll('#wBody .win input:checked').forEach(c => { (w[c.dataset.pot] ||= []).push(c.value); }); commit(g => E.award(g, w)).then(() => { if (G.street !== 'showdown') $('mWin').hidden = true; }); }
+  else if (b.dataset.adj) { const amt = Math.max(1, Math.floor(+($('step')?.value) || 100)) * +b.dataset.s; commit(g => E.adjust(g, b.dataset.adj, amt)); }
+  else if (b.dataset.out) commit(g => E.toggleOut(g, b.dataset.out));
+  else if (b.dataset.rm) commit(g => E.removePlayer(g, b.dataset.rm));
+  else if (b.dataset.me) { const pidMe = b.dataset.me, uid = me || 'local-host'; if (!me) me = uid; commit(g => { g.players.forEach(p => { if (p.uid === uid) p.uid = null; }); const p = g.players[E.byId(g, pidMe)]; if (!p) return 'Player not found.'; p.uid = uid; return null; }, { undo: false }); }
+  else if (id === 'bSet') { const v = { sb: $('sSb').value, bb: $('sBb').value, start: $('sSt').value }; commit(g => E.settings(g, v)); }
+  else if (id === 'bDouble') commit(g => E.settings(g, { sb: g.sb * 2, bb: g.bb * 2, start: Math.max(g.start, g.bb * 2) }));
+  else if (id === 'bUndo' || id === 'bUndo2') undo();
+  else if (id === 'bReset') openReset();
+  else if (b.dataset.r) openReset(b.dataset.r === 'back' ? null : b.dataset.r);
+  else if (b.dataset.go) { $('mReset').hidden = true; const f = { cancel: E.cancelHand, stats: E.resetStats, chips: E.resetChips, all: E.newGame }[b.dataset.go]; commit(g => f(g)); }
+  else if (b.dataset.close) $(b.dataset.close).hidden = true;
+  else if (id === 'bBigQr' || id === 'qrS' || id === 'bQrTop') { $('mQr').hidden = false; drawQr($('qrBig'), 280); $('qrLink').textContent = joinUrl(); }
+  else if (id === 'qrClose') $('mQr').hidden = true;
+  else if (id === 'bUrl') { const u = $('jUrl').value.trim(); if (u && !/^https:\/\/claude\.ai\/\S+$/.test(u)) { toast('Paste a claude.ai link from the Share menu.'); return; } commit(g => { g.joinUrl = u || null; return null; }, { undo: false }).then(() => toast(u ? 'QR code updated.' : 'QR code reset to the page link.')); }
+  else if (id === 'bCopy') navigator.clipboard.writeText(joinUrl()).then(() => toast('Link copied.'), () => toast('Copy failed — the link is under the bigger QR code.'));
+});
+$('scrim').addEventListener('click', closePanel);
+document.querySelectorAll('.modal').forEach(m => m.addEventListener('click', e => { if (e.target === m) m.hidden = true; }));
+document.addEventListener('change', e => { if (e.target.id === 'step') renderPanel(); });
+document.addEventListener('keydown', e => {
+  if (e.key === 'Escape') { document.querySelectorAll('.modal').forEach(m => m.hidden = true); closeSheet(); closePanel(); }
+  if (e.key !== 'Enter') return;
+  const id = e.target.id;
+  if (id === 'nName' || id === 'nChips') $('bAdd').click();
+  else if (id === 'jName') $('bJoin').click();
+  else if (id === 'qrS') $('qrS').click();
+});
+let rt; addEventListener('resize', () => { clearTimeout(rt); rt = setTimeout(renderTable, 100); });
+
+// ---------- start ----------
+render();
+(async () => {
+  const fallback = () => { loaded = true; seenWin = G.lastWin ? G.lastWin.hand + ':' + G.lastWin.names.join() : null; seenStreet = G.hand + ':' + G.street; render(); };
+  if (!window.claude || !claude.use) return fallback();
+  const timer = setTimeout(() => { if (!online) toast('Still connecting to the shared table…'); }, 10000);
+  try {
+    const [db, user] = await Promise.all([claude.use('db'), claude.use('user')]);
+    if (!db || !user) { clearTimeout(timer); return fallback(); }
+    me = await user.id();
+    const owner = !!(await user.isOwner()), editor = !!(await (user.canEdit ? user.canEdit() : false));
+    isHost = owner; // only the page owner runs the table; invited friends are players
+    try { const cw = user.can ? await user.can('data.write') : null; canWrite = cw !== false; } catch (e) {}
+    ref = db.doc('game/table'); lock = db.doc('game/lock');
+    let first = true;
+    ref.onSnapshot(snap => {
+      clearTimeout(timer);
+      const exists = snap && snap.exists, data = exists ? snap.data() : null;
+      online = true;
+      if (data) { G = E.norm(data); G.undo = (data.undo || []).slice(); }
+      if (first) {
+        first = false; loaded = true;
+        seenWin = G.lastWin ? G.lastWin.hand + ':' + G.lastWin.names.join() : null; seenStreet = G.hand + ':' + G.street;
+        if (!exists && isHost) { commit(g => { g.host = me; }, { undo: false }); return; }
+        if (!exists) G = E.fresh();
+      }
+      render();
+    }, err => { clearTimeout(timer); online = false; fallback(); toast('The shared table isn’t available — playing on this device.'); });
+  } catch (e) { clearTimeout(timer); fallback(); }
+})();
+}
+</script>
+</body></html>
